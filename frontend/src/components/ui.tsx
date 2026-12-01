@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useApp } from '../lib/state'
 import { fmtInt } from '../lib/format'
 
@@ -135,6 +135,28 @@ export function Spark({ y, sd, color = '#1b2631', width = 220, height = 34, yMin
       {markers?.map((m, i) => <line key={i} x1={X(m)} x2={X(m)} y1={0} y2={height} stroke="#e3e7eb" strokeWidth={1} />)}
       {area && <path d={area} fill={color} opacity={0.15} />}
       <path d={d} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+/** Stimulus intensity (step function) resampled onto [0, tMax] so that it aligns with Spark traces of the same width. */
+export function StimSpark({ t, y, tMax, width, height }: { t: number[]; y: number[]; tMax: number; width: number; height: number }) {
+  const d = useMemo(() => {
+    const X = (v: number) => (v / tMax) * width
+    const Y = (v: number) => height - 2 - v * (height - 4)
+    let p = ''
+    let last: number | null = null
+    for (let i = 0; i < t.length; i++) {
+      if (t[i] < 0 || t[i] > tMax) continue
+      const x = X(t[i]).toFixed(1), yy = Y(y[i]).toFixed(1)
+      p += last == null ? `M${x},${yy}` : `H${x}V${yy}`
+      last = y[i]
+    }
+    return p
+  }, [t, y, tMax, width, height])
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" style={{ display: 'block', maxWidth: '100%' }}>
+      <path d={d} fill="none" stroke="#3b4754" strokeWidth={1.3} vectorEffect="non-scaling-stroke" />
     </svg>
   )
 }

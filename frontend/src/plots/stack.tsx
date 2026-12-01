@@ -18,10 +18,13 @@ const DT = 0.128 // chirp_8Hz_average_norm and bar kernel sampling interval (s)
  * Small multiples of mean ± SD chirp responses (left) and moving-bar time courses (right), one row per group,
  * with the chirp stimulus above and aligned to the responses. Fixed panel proportions keep traces readable.
  */
-export function ResponseStack({ rows, stim, triggerOffset = 0, rowHeight = 64, maxWidth = 800, filename = 'allgcl-responses' }: {
+export function ResponseStack({ rows, stim, triggerOffset = 0, barStim, barOffset, rowHeight = 64, maxWidth = 800, filename = 'allgcl-responses' }: {
   rows: StackRow[]
   stim?: CenterTrace | null
   triggerOffset?: number
+  /** light at the field centre during the moving-bar sweeps, and the start of the bar time course after each direction trigger (s) */
+  barStim?: CenterTrace | null
+  barOffset?: number | null
   rowHeight?: number
   maxWidth?: number
   filename?: string
@@ -49,6 +52,12 @@ export function ResponseStack({ rows, stim, triggerOffset = 0, rowHeight = 64, m
       const a = alignStim(stim, triggerOffset)
       traces.push({ x: a.t, y: a.y, type: 'scatter', mode: 'lines', line: { color: '#3b4754', width: 1.3, shape: 'hv' }, fill: 'tozeroy', fillcolor: 'rgba(59,71,84,0.07)',
         xaxis: 'x', yaxis: 'y', hovertemplate: 'stimulus %{y:.2f}<extra></extra>' } as any)
+      if (barStim && barOffset != null) {
+        const b = alignStim(barStim, -barOffset)
+        const keep = b.t.map((x) => x >= -0.2 && x <= 32 * DT + 0.2)
+        traces.push({ x: b.t.filter((_, i) => keep[i]), y: b.y.filter((_, i) => keep[i]), type: 'scatter', mode: 'lines', line: { color: '#3b4754', width: 1.3, shape: 'hv' },
+          fill: 'tozeroy', fillcolor: 'rgba(59,71,84,0.07)', xaxis: 'x2', yaxis: 'y', hovertemplate: 'bar at the field centre %{y:.2f}<extra></extra>' } as any)
+      }
       lay.yaxis = axis({ domain: [1 - frac(stimH), 1], range: [-0.05, 1.08], showticklabels: false, ticks: '', showgrid: false, zeroline: false })
       lay.annotations.push({ xref: 'paper', yref: 'paper', x: -0.012, y: 1 - frac(stimH) / 2, xanchor: 'right', yanchor: 'middle', showarrow: false, text: 'stimulus', font: { size: 11, color: '#3b4754' } })
       y1 = 1 - frac(stimH + gap)
@@ -73,7 +82,7 @@ export function ResponseStack({ rows, stim, triggerOffset = 0, rowHeight = 64, m
     lay.xaxis.anchor = `y${n + 1}`
     lay.xaxis2.anchor = `y${n + 1}`
     return { traces, lay, height }
-  }, [rows, stim, triggerOffset, rowHeight])
+  }, [rows, stim, triggerOffset, barStim, barOffset, rowHeight])
   return (
     <div style={{ maxWidth }}>
       <Plot data={fig.traces} layout={fig.lay} height={fig.height} filename={filename} />

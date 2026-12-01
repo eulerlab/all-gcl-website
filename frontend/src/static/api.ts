@@ -535,7 +535,7 @@ async function cellField(uid: string) {
   const S = await getStore()
   const cid = await S.cellId(uid)
   const r = await S.row(cid)
-  if (!S.manifest.fields.includes(r.field_key)) return { available: false, reason: 'not included in the static edition' }
+  if (!S.manifest.fields.includes(r.field_key)) return { available: false, reason: 'no NWB file for this field was available when the web edition was exported' }
   const f = await json(`fields/${r.field_key}.json`)
   const lb = b64Bytes(f.labels)
   const labels = f.labels_dtype === 'u16' ? Array.from(new Uint16Array(lb.slice().buffer)) : Array.from(lb)

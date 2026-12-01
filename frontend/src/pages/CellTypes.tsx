@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Data } from 'plotly.js'
 import Plot from '../components/Plot'
-import { GroupBadge, Loading, Q, Segmented, Spark } from '../components/ui'
+import { GroupBadge, Loading, Q, Segmented, Spark, StimSpark } from '../components/ui'
 import { post } from '../lib/api'
 import { fmt, fmtInt } from '../lib/format'
 import { useAsync, useDebounced } from '../lib/hooks'
@@ -9,7 +9,7 @@ import { cellHref, navigate, useRoute } from '../lib/router'
 import { filtersQuery, useApp } from '../lib/state'
 import type { FilterSpec, GroupSummary } from '../lib/types'
 import { DensityLegend, densityTrace, retinaLayout } from '../plots/charts'
-import { useStimPreview } from '../plots/responses'
+import { alignStim, barCenterTrace, useStimPreview } from '../plots/responses'
 import { ResponseStack, type StackRow } from '../plots/stack'
 import { axis, band, baseLayout, hexA, SUPERGROUP_ORDER } from '../plots/theme'
 
@@ -59,7 +59,7 @@ export default function CellTypes() {
         <a className="btn small" href={`#/explore${filtersQuery({ ...filters, groups: sel.length ? sel : null })}`}>Open selection in Explore →</a>
         {sel.length > 0 && <button className="btn small" onClick={() => setSel([])}>Clear selection</button>}
       </div>
-      {!over.data ? <Loading /> : <Overview gs={over.data.groups} sel={sel} toggle={toggle} total={total} />}
+      {!over.data ? <Loading /> : <Overview gs={over.data.groups} sel={sel} toggle={toggle} total={total} chirpOffset={over.data.chirp_trigger_offset_s ?? 0} />}
       {sel.length > 0 && over.data && <Compare sel={sel} base={base} />}
       {sel.length === 0 && <div className="empty" style={{ marginTop: 26 }}>Click one or more groups above to compare them.</div>}
       <p className="xs muted" style={{ marginTop: 30 }}>Group names and the cluster → group → supergroup hierarchy are taken from the gcl_classifier repository. The publication groups G29–G32 as
@@ -68,14 +68,35 @@ export default function CellTypes() {
   )
 }
 
-function Overview({ gs, sel, toggle, total }: { gs: GroupSummary[]; sel: number[]; toggle: (g: number) => void; total: number }) {
+/** Sampling interval of chirp_8Hz_average_norm and of the moving-bar time course (s). */
+const DT8 = 0.128
+const SPARK_H = 52
+
+function Overview({ gs, sel, toggle, total, chirpOffset }: { gs: GroupSummary[]; sel: number[]; toggle: (g: number) => void; total: number; chirpOffset: number }) {
   const { meta, groups } = useApp()
   const maxN = Math.max(...gs.map((g) => g.n), 1)
   const byId = new Map(gs.map((g) => [g.id, g]))
+  const chirpPrev = useStimPreview('chirp')
+  const barPrev = useStimPreview('bar')
+  const nChirp = gs.find((g) => g.chirp8?.mean?.length)?.chirp8.mean!.length ?? 260
+  const nBar = gs.find((g) => g.bar_kernel?.mean?.length)?.bar_kernel.mean!.length ?? 32
+  // chirp: first trigger at the median trigger offset of the selected cells (as in the comparison figure)
+  const chirpStim = chirpPrev.data?.center ? alignStim(chirpPrev.data.center, chirpOffset) : null
+  // bar: light at the field centre during one sweep; the time course starts snippet_offset after the direction trigger
+  const barCenter = barCenterTrace(barPrev.data)
+  const barOff = barPrev.data?.snippet_offset?.median_s
+  const barStim = barCenter && barOff != null ? alignStim(barCenter, -barOff) : null
   return (
     <div className="typegrid">
       <div className="hdr">Group</div><div className="hdr">Name</div><div className="hdr">Cells</div><div className="hdr">Mean chirp response ± SD (33 s)</div>
       <div className="hdr">Bar time course</div><div className="hdr" title="mean prob_group">Conf.</div>
+      <div className="stimrow" />
+      <div className="stimrow xs muted">Stimulus (light intensity at the field centre)</div>
+      <div className="stimrow" />
+      <div className="stimrow">{chirpStim ? <StimSpark t={chirpStim.t} y={chirpStim.y} tMax={(nChirp - 1) * DT8} width={300} height={30} /> : null}</div>
+      <div className="stimrow" title={barOff != null ? `bar covers the field centre; time course starts ${barOff.toFixed(2)} s after each direction trigger (median over cells)` : undefined}>
+        {barStim ? <StimSpark t={barStim.t} y={barStim.y} tMax={(nBar - 1) * DT8} width={110} height={30} /> : null}</div>
+      <div className="stimrow" />
       {SUPERGROUP_ORDER.map((k) => {
         const sg = meta.labels.supergroups.find((s) => s.key === k)!
         const n = sg.groups.reduce((a, id) => a + (byId.get(id)?.n || 0), 0)
@@ -93,8 +114,8 @@ function Overview({ gs, sel, toggle, total }: { gs: GroupSummary[]; sel: number[
                 <div className="small" style={{ fontVariantNumeric: 'tabular-nums', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }}>
                   {fmtInt(g?.n)}<span className="nbar" style={{ width: 60, flex: 'none', height: 4 }}><span style={{ width: `${(100 * (g?.n || 0)) / maxN}%`, background: gi.color }} /></span>
                 </div>
-                <div>{g?.n ? <Spark y={g.chirp8.mean} sd={g.chirp8.sd} color={gi.color} width={300} height={36} /> : <span className="xs muted">no cells</span>}</div>
-                <div>{g?.n ? <Spark y={g.bar_kernel.mean} sd={g.bar_kernel.sd} color={gi.color} width={110} height={36} /> : null}</div>
+                <div>{g?.n ? <Spark y={g.chirp8.mean} sd={g.chirp8.sd} color={gi.color} width={300} height={SPARK_H} /> : <span className="xs muted">no cells</span>}</div>
+                <div>{g?.n ? <Spark y={g.bar_kernel.mean} sd={g.bar_kernel.sd} color={gi.color} width={110} height={SPARK_H} /> : null}</div>
                 <div className="small" style={{ fontVariantNumeric: 'tabular-nums' }}>{fmt(g?.mean_prob_group, 2)}</div>
               </div>
             )
@@ -118,6 +139,8 @@ function Compare({ sel, base }: { sel: number[]; base: FilterSpec }) {
   const det = useAsync<any>(() => post('/api/groups', { filters: base, groups: sel, detail: true }), [key, sel.join(',')])
   const dens = useAsync<any>(() => post('/api/density', { filters: base, groups: sel }), [key, sel.join(',')])
   const chirp = useStimPreview('chirp')
+  const bar = useStimPreview('bar')
+  const barCenter = barCenterTrace(bar.data)
   const d = det.data
   const gs: GroupSummary[] = d?.groups || []
 
@@ -166,8 +189,9 @@ function Compare({ sel, base }: { sel: number[]; base: FilterSpec }) {
       </div>
       {gs.some((g) => g.n < 20) && <div className="note warn" style={{ marginBottom: 12 }}>Some selected groups contain fewer than 20 cells; averages and distributions are unreliable.</div>}
       {gs.length > 0 && <><div className="fig-title">Chirp and moving-bar responses</div>
-        <div className="fig-sub">Mean ± 1 SD of the normalised chirp trial averages (chirp_8Hz_average_norm) and of the moving-bar time course. Stimulus aligned to the first trigger (median offset of the selected cells).</div>
-        <ResponseStack rows={stackRows} stim={chirp.data?.center} triggerOffset={d?.chirp_trigger_offset_s ?? 0} rowHeight={68} filename="allgcl-group-responses" />
+        <div className="fig-sub">Mean ± 1 SD of the normalised chirp trial averages (chirp_8Hz_average_norm) and of the moving-bar time course. Chirp stimulus aligned to the first trigger (median offset of the selected cells); bar stimulus = light at the field centre during one sweep, placed by the median start of the bar snippets after their direction trigger (all cells).</div>
+        <ResponseStack rows={stackRows} stim={chirp.data?.center} triggerOffset={d?.chirp_trigger_offset_s ?? 0} barStim={barCenter}
+          barOffset={bar.data?.snippet_offset?.median_s} rowHeight={68} filename="allgcl-group-responses" />
         <div className="xs muted" style={{ marginTop: 2 }}>{gs.map((g) => `${groups.get(g.id)!.label} ${groups.get(g.id)!.name}: n = ${fmtInt(g.n)}`).join(' · ')}</div></>}
       {smallPlots && (
         <div className="grid-2" style={{ marginTop: 18, maxWidth: 800 }}>

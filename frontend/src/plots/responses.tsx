@@ -11,6 +11,12 @@ export function useStimPreview(key: string) {
   return useAsync<any>(() => get(`/api/stimuli/${key}/preview`), [key])
 }
 
+/** Light at the field centre during the moving-bar sweeps (setup 1 export; all bar exports cover the centre 1.5–2.5 s after each trigger). */
+export function barCenterTrace(preview: any): CenterTrace | null {
+  const setups = preview?.setups ?? {}
+  return setups['1']?.center ?? (Object.values(setups)[0] as any)?.center ?? null
+}
+
 /** Shift a stimulus centre trace so that its first trigger falls at `firstTrigger` (response time axis). */
 export function alignStim(c: CenterTrace, firstTrigger: number, trigIndex = 0) {
   const shift = firstTrigger - c.triggers[trigIndex]

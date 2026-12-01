@@ -177,6 +177,42 @@ def _bar_motion(d):
     return out
 
 
+def bar_snippet_offset() -> dict | None:
+    """Start of the moving-bar snippets relative to their direction trigger, over all cells of the cache.
+
+    Per cell: mean over its snippets of (bar_snippets_t0 - bar_triggertimes_snippets); returned are the median,
+    5th and 95th percentile across cells (s). Used to place the bar stimulus on the time axis of the bar time
+    course (bar_kernel), whose first sample is the first snippet sample.
+    """
+    import pyarrow.parquet as pq
+
+    from .store import get_store
+    s = get_store()
+    d0, d1 = s.cache_dir / "detail" / "bar_snippets_t0", s.cache_dir / "detail" / "bar_triggertimes_snippets"
+    per_cell: list[float] = []
+    for p0 in sorted(d0.glob("part-*.parquet")):
+        p1 = d1 / p0.name
+        if not p1.exists():
+            continue
+        a = pq.read_table(p0, columns=["v"]).column("v").combine_chunks()
+        b = pq.read_table(p1, columns=["v"]).column("v").combine_chunks()
+        oa, ob = a.offsets.to_numpy(), b.offsets.to_numpy()
+        va = a.values.to_numpy(zero_copy_only=False).astype(np.float64)
+        vb = b.values.to_numpy(zero_copy_only=False).astype(np.float64)
+        ok = (a.is_valid().to_numpy(zero_copy_only=False) & b.is_valid().to_numpy(zero_copy_only=False)
+              & (np.diff(oa) == np.diff(ob)) & (np.diff(oa) > 0))
+        for i in np.nonzero(ok)[0]:
+            dif = va[oa[i]:oa[i + 1]] - vb[ob[i]:ob[i + 1]]
+            if np.isfinite(dif).any():
+                per_cell.append(float(np.nanmean(dif)))
+    if not per_cell:
+        return None
+    x = np.array(per_cell)
+    return dict(median_s=round(float(np.median(x)), 4), p5_s=round(float(np.percentile(x, 5)), 4),
+                p95_s=round(float(np.percentile(x, 95)), 4), n_cells=len(x),
+                definition="per cell: mean(bar_snippets_t0 - bar_triggertimes_snippets); median across cells")
+
+
 def preview(key: str) -> dict:
     """JSON-serialisable preview for one stimulus (cached on disk)."""
     st = get_settings()
@@ -184,7 +220,11 @@ def preview(key: str) -> dict:
     cache.mkdir(parents=True, exist_ok=True)
     cp = cache / f"{key}.json"
     if cp.exists():
-        return json.loads(cp.read_text())
+        out = json.loads(cp.read_text())
+        if key == "bar" and out.get("available") and "snippet_offset" not in out:  # previews cached before v5.1
+            out["snippet_offset"] = bar_snippet_offset()
+            cp.write_text(json.dumps(out))
+        return out
     spec = next(s for s in STIMULI if s["key"] == key)
     out: dict = dict(key=key, available=False)
     files = spec.get("files", {})
@@ -235,6 +275,8 @@ def preview(key: str) -> dict:
                 center=_center_trace(d, step=2))
             out["available"] = True
         out["script_order_deg"] = [0, 180, 45, 225, 90, 270, 135, 315]
+        if out["available"]:
+            out["snippet_offset"] = bar_snippet_offset()
     elif key in ("noise", "shifty_noise"):
         out["setups"] = {}
         for setup, name in files.items():

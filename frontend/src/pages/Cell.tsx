@@ -173,7 +173,7 @@ function FieldView({ c }: { c: any }) {
     }
   }, [d, byRoi, groups, c])
   if (!c.nwb.available) return (
-    <div><div className="mini-head">Recording field</div><div className="xs muted">{STATIC ? <>The field image of this recording is not part of the web edition (NWB file: <span className="mono">{c.nwb.relpath}</span> in the dataset).</> : <>The NWB file of this field was not found ({c.nwb.relpath}); field image and raw traces are unavailable.</>}</div></div>
+    <div><div className="mini-head">Recording field</div><div className="xs muted">{STATIC ? <>No recording-field image is available for this field in the web edition (expected NWB file: <span className="mono">{c.nwb.relpath}</span>).</> : <>The NWB file of this field was not found ({c.nwb.relpath}); field image and raw traces are unavailable.</>}</div></div>
   )
   return (
     <div>

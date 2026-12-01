@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { Data } from 'plotly.js'
 import Plot from '../components/Plot'
 import { CODE_URL, DATA_URL, PAPER_URL } from '../components/Nav'
-import { Loading, Spark } from '../components/ui'
+import { Loading, Spark, StimSpark } from '../components/ui'
 import { asset, post } from '../lib/api'
 import { fmtInt, STIM_LABELS } from '../lib/format'
 import { useAsync } from '../lib/hooks'
@@ -16,28 +16,6 @@ import { axis, baseLayout } from '../plots/theme'
 const ALL = { ...DEFAULT_FILTERS, quality: 'all' as const }
 
 const FP_W = 420
-
-/** Stimulus intensity (step function) resampled onto [0, tMax] so that it aligns with Spark traces of the same width. */
-function StimSpark({ t, y, tMax, width, height }: { t: number[]; y: number[]; tMax: number; width: number; height: number }) {
-  const d = useMemo(() => {
-    const X = (v: number) => (v / tMax) * width
-    const Y = (v: number) => height - 2 - v * (height - 4)
-    let p = ''
-    let last: number | null = null
-    for (let i = 0; i < t.length; i++) {
-      if (t[i] < 0 || t[i] > tMax) continue
-      const x = X(t[i]).toFixed(1), yy = Y(y[i]).toFixed(1)
-      p += last == null ? `M${x},${yy}` : `H${x}V${yy}`
-      last = y[i]
-    }
-    return p
-  }, [t, y, tMax, width, height])
-  return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'block', maxWidth: '100%' }}>
-      <path d={d} fill="none" stroke="#3b4754" strokeWidth={1.3} />
-    </svg>
-  )
-}
 
 export default function Home() {
   const { meta, groups } = useApp()
@@ -132,7 +110,7 @@ export default function Home() {
             {!fingerprints ? <Loading /> : (
               <div className="fingerprints">
                 <div className="fp-row">
-                  {stimTrace ? <StimSpark t={stimTrace.t} y={stimTrace.y} tMax={259 * 0.128} width={FP_W} height={34} /> : <div style={{ width: FP_W }} />}
+                  {stimTrace ? <StimSpark t={stimTrace.t} y={stimTrace.y} tMax={259 * 0.128} width={FP_W} height={40} /> : <div style={{ width: FP_W }} />}
                   <span className="xs muted">stimulus (light intensity)</span>
                 </div>
                 {fingerprints.picks.map((id) => {
@@ -140,7 +118,7 @@ export default function Home() {
                   const gi = groups.get(id)!
                   return (
                     <div key={id} className="fp-row" style={{ cursor: 'pointer' }} onClick={() => navigate(`/types?g=${id}`)}>
-                      <Spark y={g.chirp8.mean} sd={g.chirp8.sd} color={gi.color} width={FP_W} height={44} />
+                      <Spark y={g.chirp8.mean} sd={g.chirp8.sd} color={gi.color} width={FP_W} height={66} />
                       <span className="small"><b style={{ color: gi.color }}>{gi.label}</b> {gi.name} <span className="muted">n = {fmtInt(g.n)}</span></span>
                     </div>
                   )

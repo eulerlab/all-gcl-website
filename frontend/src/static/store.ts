@@ -10,7 +10,7 @@ export interface Manifest {
   axes: Record<string, number[]>
   columns: Record<string, ColSpec>
   arrays: Record<string, { kind: string; n: number; m: number }>
-  detail: Record<string, { fields: Record<string, 'q8' | 'f32'>; shards: number }>
+  detail: Record<string, { fields: Record<string, 'q8' | 'f32'>; shards: number; present?: number[] }>
   movies: string[]
   examples: Record<string, string[]>
   raw: string[]
@@ -185,9 +185,18 @@ export class Store {
     const fam = this.manifest.detail[family]
     if (!fam) return null
     const s = Math.floor(i / this.manifest.shard)
-    const sh = await this.shard(family, s)
     const out: Record<string, DetailValue | null> = {}
     for (const f of Object.keys(fam.fields)) out[f] = null
+    // Shards without any data of this family are not exported: skip the request when the manifest lists the
+    // exported shards (format >= 1.1) or, for older exports, when the cell's has_* flags show the stimulus was
+    // not recorded (has_* = False implies no arrays in the cache).
+    if (Array.isArray(fam.present) && !fam.present.includes(s)) return out
+    const flags = HAS_FLAGS[family]
+    if (flags) {
+      const r = await this.row(i)
+      if (flags.every((h) => h in r && !r[h])) return out
+    }
+    const sh = await this.shard(family, s)
     if (!sh) return out
     const k = i - sh.header.start
     for (const [f, kind] of Object.entries(sh.header.fields as Record<string, string>)) {
@@ -204,6 +213,12 @@ export class Store {
     }
     return out
   }
+}
+
+/** has_* columns that tell whether a cell has any arrays of a detail family. */
+const HAS_FLAGS: Record<string, string[]> = {
+  chirp: ['has_chirp'], bar: ['has_bar'], chirpInt: ['has_chirpInt'], csl: ['has_csl'], spots: ['has_spots'],
+  noise: ['has_noise', 'has_shifty_noise'], color: ['has_blue', 'has_green'], mc: ['has_mc'],
 }
 
 let current: Promise<Store> | null = null

@@ -116,3 +116,14 @@ def test_quality_index_reproduces_table(store):
             x = science.bar_trial_direction_matrix(b)
             qi = max(science.quality_index(x[:, :, k]) for k in range(8))
             assert qi == pytest.approx(df.at[cid, "bar_qidx"], abs=1e-4)
+
+
+def test_bar_snippet_offset(store):
+    """The bar time course starts a fixed delay after each direction trigger (used to place the bar stimulus)."""
+    from allgcl import stimuli as S
+    res = S.bar_snippet_offset()
+    if res is None:
+        pytest.skip("no bar snippets in this cache")
+    assert res["p5_s"] <= res["median_s"] <= res["p95_s"]
+    assert 0 < res["median_s"] < 1.0
+    assert res["n_cells"] > 0

@@ -11,7 +11,7 @@ import { useApp } from '../lib/state'
 import type { FilterSpec, GroupSummary, Summary } from '../lib/types'
 import { CategoryBars, DensityLegend, densityTrace, GroupBars, HistPlot, retinaLayout, SupergroupBar } from '../plots/charts'
 import { axis, baseLayout, hexA, SUPERGROUP_ORDER } from '../plots/theme'
-import { useStimPreview } from '../plots/responses'
+import { barCenterTrace, useStimPreview } from '../plots/responses'
 import { ResponseStack, type StackRow } from '../plots/stack'
 
 type Tab = 'population' | 'retina' | 'cells'
@@ -188,6 +188,8 @@ function SupergroupResponses({ f }: { f: FilterSpec }) {
   const { meta } = useApp()
   const res = useAsync<any>(() => post('/api/groups', { filters: f }), [JSON.stringify({ ...f, groups: null, supergroups: null })])
   const chirp = useStimPreview('chirp')
+  const bar = useStimPreview('bar')
+  const barCenter = barCenterTrace(bar.data)
   const rows = useMemo<StackRow[] | null>(() => {
     if (!res.data) return null
     const gs: GroupSummary[] = res.data.groups
@@ -202,7 +204,8 @@ function SupergroupResponses({ f }: { f: FilterSpec }) {
       <div className="fig-title">Response fingerprints by supergroup</div>
       <div className="fig-sub">Mean ± 1 SD across selected cells of normalised chirp averages (left; stimulus above, aligned to the first trigger) and of the moving-bar time course (right).</div>
       {res.loading && !rows && <Loading />}
-      {rows && <ResponseStack rows={rows} stim={chirp.data?.center} triggerOffset={res.data?.chirp_trigger_offset_s ?? 0} filename="allgcl-supergroup-responses" />}
+      {rows && <ResponseStack rows={rows} stim={chirp.data?.center} triggerOffset={res.data?.chirp_trigger_offset_s ?? 0} barStim={barCenter}
+        barOffset={bar.data?.snippet_offset?.median_s} filename="allgcl-supergroup-responses" />}
       <div className="fig-foot">Supergroup statistics are pooled from per-group means and SDs. Bar time course: SVD time component of the direction-resolved bar responses (reproduces the classifier input; see About).</div>
     </div>
   )

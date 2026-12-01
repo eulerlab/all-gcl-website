@@ -241,7 +241,7 @@ def export_detail(s, out: Path) -> dict:
         cols = [(c, k) for c, k in cols if (s.cache_dir / "detail" / c).exists()]
         if not cols:
             continue
-        written = 0
+        written: list[int] = []
         for sh in range(n_shards):
             part, rg = divmod(sh * SHARD, cache_shard)
             rg //= rg_rows
@@ -278,9 +278,9 @@ def export_detail(s, out: Path) -> dict:
                 header["entries"][c] = ent
             if any_value:
                 _write(out / "detail" / fam / f"{sh:04d}.bin.gz", _pack(header, b"".join(chunks)))
-                written += 1
-        inv[fam] = dict(fields={c: k for c, k in cols}, shards=written)
-        log(f"  detail/{fam}: {written} shards")
+                written.append(sh)
+        inv[fam] = dict(fields={c: k for c, k in cols}, shards=len(written), present=written)
+        log(f"  detail/{fam}: {len(written)} of {n_shards} shards")
     if missing:
         log(f"  WARNING: {missing} source shard files were missing in the cache (incomplete cache?)")
     return inv
