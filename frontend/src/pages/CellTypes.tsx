@@ -88,11 +88,11 @@ function Overview({ gs, sel, toggle, total, chirpOffset }: { gs: GroupSummary[];
   const barStim = barCenter && barOff != null ? alignStim(barCenter, -barOff) : null
   return (
     <div className="typegrid">
-      <div className="hdr">Group</div><div className="hdr">Name</div><div className="hdr">Cells</div><div className="hdr">Mean chirp response ± SD (33 s)</div>
+      <div className="hdr">Group</div><div className="hdr c-name">Name</div><div className="hdr c-cells">Cells</div><div className="hdr">Mean chirp response ± SD (33 s)</div>
       <div className="hdr">Bar time course</div><div className="hdr" title="mean prob_group">Conf.</div>
       <div className="stimrow" />
-      <div className="stimrow xs muted">Stimulus (light intensity at the field centre)</div>
-      <div className="stimrow" />
+      <div className="stimrow c-name xs muted">Stimulus (light intensity at the field centre)</div>
+      <div className="stimrow c-cells" />
       <div className="stimrow">{chirpStim ? <StimSpark t={chirpStim.t} y={chirpStim.y} tMax={(nChirp - 1) * DT8} width={300} height={30} /> : null}</div>
       <div className="stimrow" title={barOff != null ? `bar covers the field centre; time course starts ${barOff.toFixed(2)} s after each direction trigger (median over cells)` : undefined}>
         {barStim ? <StimSpark t={barStim.t} y={barStim.y} tMax={(nBar - 1) * DT8} width={110} height={30} /> : null}</div>
@@ -110,8 +110,8 @@ function Overview({ gs, sel, toggle, total, chirpOffset }: { gs: GroupSummary[];
             return (
               <div key={id} className={`typerow ${on ? 'sel' : ''}`} onClick={() => toggle(id)} title="click to select for comparison">
                 <div><b style={{ color: gi.color }}>{gi.label}</b></div>
-                <div className="small" style={{ paddingRight: 8 }}>{gi.name}</div>
-                <div className="small" style={{ fontVariantNumeric: 'tabular-nums', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }}>
+                <div className="small c-name" style={{ paddingRight: 8 }}>{gi.name}</div>
+                <div className="small c-cells" style={{ fontVariantNumeric: 'tabular-nums', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }}>
                   {fmtInt(g?.n)}<span className="nbar" style={{ width: 60, flex: 'none', height: 4 }}><span style={{ width: `${(100 * (g?.n || 0)) / maxN}%`, background: gi.color }} /></span>
                 </div>
                 <div>{g?.n ? <Spark y={g.chirp8.mean} sd={g.chirp8.sd} color={gi.color} width={300} height={SPARK_H} /> : <span className="xs muted">no cells</span>}</div>

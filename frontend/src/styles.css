@@ -243,6 +243,15 @@ table.kv td:last-child { font-variant-numeric: tabular-nums; }
 .typegrid .stimrow { position: sticky; top: calc(var(--nav-h) + 38px); z-index: 3; background: var(--bg, #fff); height: 40px; display: flex; align-items: center;
   border-bottom: 1px solid var(--line); box-shadow: 16px 0 0 var(--bg, #fff); }
 .typerow { display: contents; cursor: pointer; }
+@media (max-width: 900px) {
+  .typegrid { grid-template-columns: 40px minmax(90px, 1fr) 52px minmax(160px, 260px) minmax(70px, 100px) 40px; column-gap: 10px; }
+  .typegrid .hdr, .typegrid .stimrow { box-shadow: 10px 0 0 var(--bg, #fff); }
+}
+@media (max-width: 600px) {
+  .typegrid { grid-template-columns: 46px minmax(130px, 1fr) minmax(60px, 90px) 34px; column-gap: 8px; }
+  .typegrid .c-name, .typegrid .c-cells { display: none; }
+  .typegrid .hdr, .typegrid .stimrow { box-shadow: 8px 0 0 var(--bg, #fff); }
+}
 .typerow > div { padding: 4px 0; border-bottom: 1px solid var(--grid); min-height: 52px; display: flex; align-items: center; }
 .typerow:hover > div { background: var(--surface-2); }
 .typerow.sel > div { background: var(--accent-soft); }
