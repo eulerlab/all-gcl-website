@@ -1,0 +1,32 @@
+# --- data, caches and build products (never commit) ---
+data/
+cache/
+cache.building/
+*.parquet
+*.nwb
+*.h5
+*.npz
+frontend/node_modules/
+frontend/dist/
+config.toml
+
+# --- reference repositories / documents kept next to the website ---
+all-GCL-manuscript/
+gcl_classifier/
+QDSpy-stimuli-Documentation/
+*.pdf
+
+# --- Python / tooling ---
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+*.log
+*.tsbuildinfo
+
+static-data/
+static-data*.tar
+frontend/dist-static/

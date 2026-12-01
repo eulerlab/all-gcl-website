@@ -1,0 +1,27 @@
+# uv workspace for the ALL-GCL explorer. Usage (repository root):
+#   uv sync                      create .venv and install everything (incl. test tools)
+#   uv run allgcl build-cache    one-time cache build
+#   uv run allgcl serve --open   start the website
+#   uv run pytest                run the tests
+[project]
+name = "all-gcl-website"
+version = "0.1.0"
+description = "ALL-GCL interactive dataset explorer (website root)"
+requires-python = ">=3.11"
+dependencies = ["allgcl-explorer"]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["backend"]
+
+[tool.uv.sources]
+allgcl-explorer = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]

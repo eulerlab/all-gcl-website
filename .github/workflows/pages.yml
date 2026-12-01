@@ -1,0 +1,73 @@
+# Deploys the static (server-free) web edition of the ALL-GCL explorer to GitHub Pages.
+#
+# The data files are NOT stored in git. They are exported locally with
+#     uv run allgcl export-static --tar static-data.tar
+# and attached to a GitHub release (default tag: data-v1). This workflow builds the
+# frontend, downloads that archive and publishes both together. It only runs when
+# started by hand (Actions tab -> "Deploy web edition" -> Run workflow).
+name: Deploy web edition
+
+on:
+  workflow_dispatch:
+    inputs:
+      data_tag:
+        description: Release tag that holds static-data.tar
+        required: true
+        default: data-v1
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the static frontend
+        working-directory: frontend
+        env:
+          VITE_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          npm ci
+          npm run build:static
+
+      - name: Add the data bundle from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATA_TAG: ${{ inputs.data_tag }}
+        run: |
+          gh release download "$DATA_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'static-data*.tar' --dir "$RUNNER_TEMP/data"
+          for f in "$RUNNER_TEMP"/data/static-data*.tar; do tar -xf "$f" -C frontend/dist-static; done
+          test -f frontend/dist-static/data/manifest.json || { echo "::error::data/manifest.json missing - was the tar written by 'allgcl export-static --tar'?"; exit 1; }
+          size=$(du -sb frontend/dist-static | cut -f1)
+          echo "site size: $((size / 1000000)) MB, $(find frontend/dist-static -type f | wc -l) files"
+          if [ "$size" -gt 1000000000 ]; then echo "::error::site is larger than 1 GB (GitHub Pages limit)"; exit 1; fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: frontend/dist-static
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

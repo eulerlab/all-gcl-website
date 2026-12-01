@@ -1,0 +1,9 @@
+# Copy this file to `config.toml` and adjust the paths if needed.
+# Relative paths are resolved against this folder (the repository root).
+
+# Folder downloaded from https://huggingface.co/datasets/eulerlab/all-gcl
+# (must contain all_GCL_table.parquet; NWB session folders and Stimuli/ are optional but recommended)
+dataset_dir = "data/all-gcl"
+
+# Where the explorer writes its cache (about 3.2 GB for the full dataset). Never inside dataset_dir.
+cache_dir = "cache"
